@@ -3,7 +3,6 @@
 namespace App\Http\Controllers;
 
 use Illuminate\Auth\Events\Verified;
-use Illuminate\Contracts\View\View;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Auth\EmailVerificationRequest;
 use Illuminate\Http\RedirectResponse;
@@ -11,11 +10,12 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
-class AccountController extends Controller
+class AccountController extends AuthenticatedPageController
 {
-    public function edit(Request $request): View
+    #[\Override]
+    protected function viewName(): string
     {
-        return view('account.edit', ['user' => $request->user()]);
+        return 'account.edit';
     }
 
     public function update(Request $request): RedirectResponse

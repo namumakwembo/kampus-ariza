@@ -3,18 +3,28 @@
 namespace App\Http\Controllers;
 
 use App\Models\CampusReport;
+use App\Models\User;
 use App\Support\ReportPhotoStorage;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class ReportController extends Controller
+class ReportController extends AuthenticatedPageController
 {
-    public function index(Request $request): View
+    public function __construct(private readonly ReportPhotoStorage $photos) {}
+
+    #[\Override]
+    protected function viewName(): string
     {
-        return view('reports.index', ['isStaff' => $request->user()->isStaff()]);
+        return 'reports.index';
+    }
+
+    /** @return array{isStaff: bool} */
+    #[\Override]
+    protected function viewData(User $user): array
+    {
+        return ['isStaff' => $user->isStaff()];
     }
 
     public function create(): View
@@ -50,11 +60,11 @@ class ReportController extends Controller
         return redirect()->route('reports.index')->with('notice', 'Bildirim geri çekildi.');
     }
 
-    public function photo(CampusReport $report, ReportPhotoStorage $photos): StreamedResponse
+    public function photo(CampusReport $report): StreamedResponse
     {
         Gate::authorize('view', $report);
         abort_if($report->photo_path === null, 404);
 
-        return $photos->response($report->photo_path);
+        return $this->photos->response($report->photo_path);
     }
 }

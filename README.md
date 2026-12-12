@@ -54,16 +54,20 @@ Kullanılabilirlik ölçütü, formun telefonda yatay kayma olmadan çalışmas�
 | CRUD | [ReportForm::save()](app/Livewire/ReportForm.php) oluşturur ve düzenler. [ReportController::show()](app/Http/Controllers/ReportController.php) ayrıntıyı açar, `destroy()` bekleyen kaydı geri çeker. |
 | Sınıf ve nesne | `CampusReport` sınıfı ortak yapı ve davranışı tanımlar. B-204 projektör arızası bu sınıftan oluşturulan bir nesnedir. |
 | Kapsülleme | `CampusReport::advanceTo()` geçiş kuralını model içinde uygular. `ReportPhotoStorage` dosya diski ve yol ayrıntısını arayüzden saklar. |
-| Kalıtım | `CampusReport extends Model`, `ReportForm extends Component` ve `ReportController extends Controller`. |
-| Çok biçimlilik (polymorphism) | [ReportForm](app/Livewire/ReportForm.php) ve [ReportIndex](app/Livewire/ReportIndex.php) aynı `render()` metodunu kendi görünümü için farklı biçimde uygular. |
-| Soyutlama ve görev devri | `ReportForm` yükleme işini enjekte edilen `ReportPhotoStorage` nesnesine devreder. [CampusReportPolicy](app/Policies/CampusReportPolicy.php) yetki kurallarını ayrı tutar. |
-| Singleton ve bağımlılık enjeksiyonu | [AppServiceProvider](app/Providers/AppServiceProvider.php) `ReportPhotoStorage` sınıfını `singleton()` ile kaydeder. Aynı Laravel container içinde çözülen çağrılar aynı nesneyi kullanır. Form `store()` çağırır, controller `response()` çağırır. |
+| Kalıtım | `ReportController` ve `AccountController`, [AuthenticatedPageController](app/Http/Controllers/AuthenticatedPageController.php) sınıfından `page()` metodunu devralır. |
+| Metot ezme (override) | `ReportController::viewData()`, üst sınıfın metodunu rapor ekranı için özelleştirir ve `isStaff` değerini döndürür. `#[Override]` üst sınıftaki eşleşen metodu PHP'ye doğrulatır. |
+| Çok biçimlilik (polymorphism) | Aynı `page()` metodu, çalışan controller'a göre `viewName()` üzerinden bildirim listesini veya hesap ayarlarını açar. |
+| Soyutlama ve görev devri | Soyut controller ortak sayfa akışını tanımlar ve görünüm adını alt sınıflara bırakır. `ReportForm` fotoğraf yükleme işini `ReportPhotoStorage` servisine devreder. |
+| Constructor ve bağımlılık enjeksiyonu | Laravel, `ReportPhotoStorage` nesnesini `ReportController::__construct()` metoduna verir. Controller fotoğrafı sunarken bu nesnenin `response()` metodunu çağırır. |
+| Singleton | [AppServiceProvider](app/Providers/AppServiceProvider.php) `ReportPhotoStorage` sınıfını `singleton()` ile kaydeder. Aynı Laravel container içinde çözülen çağrılar aynı nesneyi kullanır. |
 
 ```mermaid
 classDiagram
     User "1" --> "0..*" CampusReport : gönderir
     Model <|-- CampusReport
-    Controller <|-- ReportController
+    Controller <|-- AuthenticatedPageController
+    AuthenticatedPageController <|-- ReportController
+    AuthenticatedPageController <|-- AccountController
     Component <|-- ReportForm
     Component <|-- ReportIndex
     Component <|-- ReportProgress
