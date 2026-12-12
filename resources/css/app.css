@@ -9,7 +9,7 @@
 @layer base {
     body { @apply bg-[#f4f6fb] text-[#14223c] antialiased; }
     a, button, label:has(input[type=file]) { @apply touch-manipulation; }
-    a:focus-visible, button:focus-visible, label:has(:focus-visible) { @apply outline-2 outline-offset-3 outline-blue-500; }
+    a:focus-visible, button:focus-visible, label:has(input[type=file]:focus-visible) { @apply outline-2 outline-offset-3 outline-blue-500; }
 }
 
 @layer components {
