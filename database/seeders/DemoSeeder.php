@@ -7,24 +7,57 @@ use App\Enums\ReportType;
 use App\Models\CampusReport;
 use App\Models\User;
 use Illuminate\Database\Seeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Hash;
+use RuntimeException;
 
 class DemoSeeder extends Seeder
 {
     public function run(): void
     {
-        abort_unless(app()->environment('local', 'testing'), 403);
+        $local = app()->environment('local', 'testing');
+        $studentPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STUDENT_PASSWORD');
+        $staffPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STAFF_PASSWORD');
 
-        $student = User::firstOrCreate(['email' => 'ogrenci@kampus.test'], [
-            'name' => 'Deniz Kaya',
-            'password' => 'KampusDemo24!',
+        if (! $local && (
+            strlen((string) $studentPassword) < 16 ||
+            strlen((string) $staffPassword) < 16 ||
+            $studentPassword === $staffPassword
+        )) {
+            throw new RuntimeException('Set DEMO_STUDENT_PASSWORD and DEMO_STAFF_PASSWORD to different passwords of at least 16 characters.');
+        }
+
+        DB::transaction(function () use ($studentPassword, $staffPassword, $local): void {
+            $student = $this->seedAccount('ogrenci@kampus.test', 'Deniz Kaya', $studentPassword, false, $local);
+            $this->seedAccount('gorevli@kampus.test', 'Ece Yılmaz', $staffPassword, true, $local);
+            $this->seedReports($student);
+        });
+    }
+
+    private function seedAccount(string $email, string $name, string $password, bool $staff, bool $local): User
+    {
+        $user = User::firstOrCreate(['email' => $email], [
+            'name' => $name,
+            'password' => $password,
+            'is_staff' => $staff,
         ]);
 
-        $staff = User::firstOrCreate(['email' => 'gorevli@kampus.test'], [
-            'name' => 'Ece Yılmaz',
-            'password' => 'KampusDemo24!',
-        ]);
-        $staff->forceFill(['is_staff' => true])->save();
+        if (! $local && ! $user->wasRecentlyCreated && (
+            $user->isStaff() !== $staff ||
+            ! Hash::check($password, $user->password)
+        )) {
+            throw new RuntimeException("Existing account {$email} does not match the demo role and password.");
+        }
 
+        if ($local && $staff && ! $user->isStaff()) {
+            $user->forceFill(['is_staff' => true])->save();
+        }
+
+        return $user;
+    }
+
+    private function seedReports(User $student): void
+    {
         $examples = [
             [ReportType::Request, 'Mobilya ve donanım', 'Merkez Kütüphane', '2. kat', 'Sessiz çalışma alanına ek priz', 'Pencere kenarındaki çalışma masalarına iki ek priz takılması talep ediliyor.', ReportStatus::Handled, 'Pencere kenarındaki masalara iki priz eklendi.'],
             [ReportType::Fault, 'İnternet ve ağ', 'Mühendislik Fakültesi', 'B-108', 'Laboratuvarda Wi-Fi kesintisi', 'Laboratuvarda bağlantı birkaç dakikada bir kesiliyor.', ReportStatus::Received, 'Ağ ekibine aktarıldı.'],
