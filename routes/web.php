@@ -24,11 +24,11 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('throttle:3,1')->name('verification.send');
     Route::get('/hesap/e-posta/dogrula/{id}/{hash}', [AccountController::class, 'verify'])
         ->middleware(['signed', 'throttle:8,1'])->name('verification.verify');
-
-    Route::get('/bildirimler', [ReportController::class, 'page'])->name('reports.index');
-    Route::get('/bildirimler/yeni', [ReportController::class, 'create'])->name('reports.create');
-    Route::get('/bildirimler/{report}', [ReportController::class, 'show'])->name('reports.show');
-    Route::get('/bildirimler/{report}/duzenle', [ReportController::class, 'edit'])->name('reports.edit');
-    Route::get('/bildirimler/{report}/fotograf', [ReportController::class, 'photo'])->name('reports.photo');
-    Route::delete('/bildirimler/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');
 });
+
+Route::get('/bildirimler', [ReportController::class, 'page'])->name('reports.index');
+Route::get('/bildirimler/yeni', [ReportController::class, 'create'])->name('reports.create');
+Route::get('/bildirimler/{report}', [ReportController::class, 'show'])->name('reports.show');
+Route::get('/bildirimler/{report}/duzenle', [ReportController::class, 'edit'])->name('reports.edit');
+Route::get('/bildirimler/{report}/fotograf', [ReportController::class, 'photo'])->name('reports.photo');
+Route::delete('/bildirimler/{report}', [ReportController::class, 'destroy'])->name('reports.destroy');

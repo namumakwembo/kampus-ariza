@@ -55,6 +55,7 @@ Kullanılabilirlik ölçütü, formun telefonda yatay kayma olmadan çalışmas�
 | Sınıf ve nesne | `CampusReport` sınıfı ortak yapı ve davranışı tanımlar. B-204 projektör arızası bu sınıftan oluşturulan bir nesnedir. |
 | Kapsülleme | `CampusReport::advanceTo()` geçiş kuralını model içinde uygular. `ReportPhotoStorage` dosya diski ve yol ayrıntısını arayüzden saklar. |
 | Kalıtım | `ReportController` ve `AccountController`, [AuthenticatedPageController](app/Http/Controllers/AuthenticatedPageController.php) sınıfından `page()` metodunu devralır. |
+| Arayüz uygulama (implements) | `ReportController`, Laravel'in `HasMiddleware` arayüzünü uygular. `middleware()` metodu `auth` döndürür ve rapor rotalarında oturum açılmasını zorunlu kılar. |
 | Metot ezme (override) | `ReportController::viewData()`, üst sınıfın metodunu rapor ekranı için özelleştirir ve `isStaff` değerini döndürür. `#[Override]` üst sınıftaki eşleşen metodu PHP'ye doğrulatır. |
 | Çok biçimlilik (polymorphism) | Aynı `page()` metodu, çalışan controller'a göre `viewName()` üzerinden bildirim listesini veya hesap ayarlarını açar. |
 | Soyutlama ve görev devri | Soyut controller ortak sayfa akışını tanımlar ve görünüm adını alt sınıflara bırakır. `ReportForm` fotoğraf yükleme işini `ReportPhotoStorage` servisine devreder. |
@@ -68,6 +69,7 @@ classDiagram
     Controller <|-- AuthenticatedPageController
     AuthenticatedPageController <|-- ReportController
     AuthenticatedPageController <|-- AccountController
+    HasMiddleware <|.. ReportController
     Component <|-- ReportForm
     Component <|-- ReportIndex
     Component <|-- ReportProgress

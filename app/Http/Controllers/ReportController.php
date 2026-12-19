@@ -7,17 +7,24 @@ use App\Models\User;
 use App\Support\ReportPhotoStorage;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Routing\Controllers\HasMiddleware;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
-class ReportController extends AuthenticatedPageController
+class ReportController extends AuthenticatedPageController implements HasMiddleware
 {
-    public function __construct(private readonly ReportPhotoStorage $photos) {}
+    private readonly ReportPhotoStorage $photos;
 
-    #[\Override]
-    protected function viewName(): string
+    public function __construct(ReportPhotoStorage $photos)
     {
-        return 'reports.index';
+        $this->photos = $photos;
+    }
+
+    /** @return list<string> */
+    #[\Override]
+    public static function middleware(): array
+    {
+        return ['auth'];
     }
 
     /** @return array{isStaff: bool} */
@@ -25,6 +32,12 @@ class ReportController extends AuthenticatedPageController
     protected function viewData(User $user): array
     {
         return ['isStaff' => $user->isStaff()];
+    }
+
+    #[\Override]
+    protected function viewName(): string
+    {
+        return 'reports.index';
     }
 
     public function create(): View
