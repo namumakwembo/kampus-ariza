@@ -28,11 +28,13 @@ Varsayılan adres [http://127.0.0.1:8000](http://127.0.0.1:8000). Aşağıdaki y
 
 `DemoSeeder` yerel veya test ortamında iki hesap ve üç örnek bildirim oluşturur. `php artisan test` ile özellik testlerini çalıştırın.
 
-Sunucudaki boş bir demo veritabanı için komutu `DEMO_STUDENT_PASSWORD` ve `DEMO_STAFF_PASSWORD` ortam değişkenleriyle çalıştırın. İki farklı parola kullanın. Her parola en az 16 karakter olmalıdır.
+Sunucudaki boş demo veritabanında aşağıdaki komut iki ayrı parola üretir ve komut çıktısında gösterir.
 
 ```sh
 php artisan migrate --seed --seeder=DemoSeeder --force
 ```
+
+Parolaları kendiniz belirlemek için `DEMO_STUDENT_PASSWORD` ve `DEMO_STAFF_PASSWORD` değişkenlerinin ikisini de girin. İki farklı parola kullanın. Her parola en az 16 karakter olmalıdır.
 
 ## Gereksinimler ve kabul ölçütleri
 

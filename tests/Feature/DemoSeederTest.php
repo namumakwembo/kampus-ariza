@@ -7,6 +7,7 @@ use App\Models\CampusReport;
 use App\Models\User;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Hash;
 use RuntimeException;
 use Tests\TestCase;
@@ -51,6 +52,22 @@ class DemoSeederTest extends TestCase
         $this->assertDemoAccounts('a-student-testing-password', 'a-staff-testing-password');
     }
 
+    public function test_production_seed_generates_and_prints_passwords_for_new_demo_accounts(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $this->withDemoPasswords(null, null, function (): void {
+            $exitCode = Artisan::call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
+            $this->assertSame(0, $exitCode);
+
+            $output = Artisan::output();
+            $this->assertSame(1, preg_match('/ogrenci@kampus\.test \/ ([A-Za-z0-9]{24})/', $output, $student));
+            $this->assertSame(1, preg_match('/gorevli@kampus\.test \/ ([A-Za-z0-9]{24})/', $output, $staff));
+            $this->assertNotSame($student[1], $staff[1]);
+            $this->assertDemoAccounts($student[1], $staff[1]);
+        });
+    }
+
     public function test_production_seed_does_not_promote_a_preexisting_student_account(): void
     {
         $this->app->instance('env', 'production');
@@ -79,15 +96,15 @@ class DemoSeederTest extends TestCase
         ])->assertSuccessful()->run();
     }
 
-    private function withDemoPasswords(string $student, string $staff, callable $test): void
+    private function withDemoPasswords(?string $student, ?string $staff, callable $test): void
     {
         $previous = [
             'DEMO_STUDENT_PASSWORD' => getenv('DEMO_STUDENT_PASSWORD'),
             'DEMO_STAFF_PASSWORD' => getenv('DEMO_STAFF_PASSWORD'),
         ];
 
-        putenv("DEMO_STUDENT_PASSWORD={$student}");
-        putenv("DEMO_STAFF_PASSWORD={$staff}");
+        putenv($student === null ? 'DEMO_STUDENT_PASSWORD' : "DEMO_STUDENT_PASSWORD={$student}");
+        putenv($staff === null ? 'DEMO_STAFF_PASSWORD' : "DEMO_STAFF_PASSWORD={$staff}");
 
         try {
             $test();

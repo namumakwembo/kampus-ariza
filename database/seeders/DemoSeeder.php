@@ -9,6 +9,7 @@ use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 class DemoSeeder extends Seeder
@@ -18,6 +19,12 @@ class DemoSeeder extends Seeder
         $local = app()->environment('local', 'testing');
         $studentPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STUDENT_PASSWORD');
         $staffPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STAFF_PASSWORD');
+        $generatedPasswords = ! $local && $studentPassword === false && $staffPassword === false;
+
+        if ($generatedPasswords) {
+            $studentPassword = Str::random(24);
+            $staffPassword = Str::random(24);
+        }
 
         if (! $local && (
             strlen((string) $studentPassword) < 16 ||
@@ -32,6 +39,11 @@ class DemoSeeder extends Seeder
             $this->seedAccount('gorevli@kampus.test', 'Ece Yılmaz', $staffPassword, true, $local);
             $this->seedReports($student);
         });
+
+        if ($generatedPasswords) {
+            $this->command?->line("Öğrenci: ogrenci@kampus.test / {$studentPassword}");
+            $this->command?->line("Görevli: gorevli@kampus.test / {$staffPassword}");
+        }
     }
 
     private function seedAccount(string $email, string $name, string $password, bool $staff, bool $local): User
