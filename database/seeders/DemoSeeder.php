@@ -4,7 +4,6 @@ namespace Database\Seeders;
 
 use App\Enums\ReportStatus;
 use App\Enums\ReportType;
-use App\Models\CampusReport;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
@@ -77,13 +76,14 @@ class DemoSeeder extends Seeder
         ];
 
         foreach ($examples as $index => [$type, $category, $building, $room, $title, $description, $status, $note]) {
-            if (! CampusReport::withTrashed()->where('user_id', $student->id)->where('title', $title)->exists()) {
-                CampusReport::factory()->for($student, 'reporter')->create([
+            $student->reports()->withTrashed()->firstOrCreate(
+                ['title' => $title],
+                [
                     'type' => $type, 'category' => $category, 'building' => $building, 'room' => $room,
-                    'title' => $title, 'description' => $description, 'status' => $status, 'staff_note' => $note,
+                    'description' => $description, 'status' => $status, 'staff_note' => $note,
                     'created_at' => now()->subHours(3 - $index),
-                ]);
-            }
+                ],
+            );
         }
     }
 }
