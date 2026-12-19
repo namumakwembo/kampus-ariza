@@ -19,23 +19,23 @@ class DemoSeeder extends Seeder
         $studentPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STUDENT_PASSWORD');
         $staffPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STAFF_PASSWORD');
         $generatedPasswords = ! $local && $studentPassword === false && $staffPassword === false;
+        $rotatePassword = ! $local && getenv('DEMO_ROTATE_PASSWORD') === '1';
 
         if ($generatedPasswords) {
             $studentPassword = Str::random(24);
-            $staffPassword = Str::random(24);
+            $staffPassword = $studentPassword;
         }
 
         if (! $local && (
             strlen((string) $studentPassword) < 16 ||
-            strlen((string) $staffPassword) < 16 ||
-            $studentPassword === $staffPassword
+            strlen((string) $staffPassword) < 16
         )) {
-            throw new RuntimeException('Set DEMO_STUDENT_PASSWORD and DEMO_STAFF_PASSWORD to different passwords of at least 16 characters.');
+            throw new RuntimeException('Set DEMO_STUDENT_PASSWORD and DEMO_STAFF_PASSWORD to passwords of at least 16 characters.');
         }
 
-        DB::transaction(function () use ($studentPassword, $staffPassword, $local): void {
-            $student = $this->seedAccount('ogrenci@kampus.test', 'Deniz Kaya', $studentPassword, false, $local);
-            $this->seedAccount('gorevli@kampus.test', 'Ece Yılmaz', $staffPassword, true, $local);
+        DB::transaction(function () use ($studentPassword, $staffPassword, $local, $rotatePassword): void {
+            $student = $this->seedAccount('ogrenci@kampus.test', 'Deniz Kaya', $studentPassword, false, $local, $rotatePassword);
+            $this->seedAccount('gorevli@kampus.test', 'Ece Yılmaz', $staffPassword, true, $local, $rotatePassword);
             $this->seedReports($student);
         });
 
@@ -45,7 +45,7 @@ class DemoSeeder extends Seeder
         }
     }
 
-    private function seedAccount(string $email, string $name, string $password, bool $staff, bool $local): User
+    private function seedAccount(string $email, string $name, string $password, bool $staff, bool $local, bool $rotatePassword): User
     {
         $user = User::firstOrCreate(['email' => $email], [
             'name' => $name,
@@ -55,9 +55,13 @@ class DemoSeeder extends Seeder
 
         if (! $local && ! $user->wasRecentlyCreated && (
             $user->isStaff() !== $staff ||
-            ! Hash::check($password, $user->password)
+            (! $rotatePassword && ! Hash::check($password, $user->password))
         )) {
             throw new RuntimeException("Existing account {$email} does not match the demo role and password.");
+        }
+
+        if ($rotatePassword && ! $user->wasRecentlyCreated) {
+            $user->forceFill(['password' => $password, 'remember_token' => null])->save();
         }
 
         if ($local && $staff && ! $user->isStaff()) {

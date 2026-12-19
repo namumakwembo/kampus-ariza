@@ -24,14 +24,14 @@ class DemoSeederTest extends TestCase
         $this->assertDemoAccounts('KampusDemo24!', 'KampusDemo24!');
     }
 
-    public function test_production_seed_requires_separate_passwords(): void
+    public function test_production_seed_rejects_short_passwords(): void
     {
         $this->app->instance('env', 'production');
 
-        $this->withDemoPasswords('a-shared-testing-password', 'a-shared-testing-password', function (): void {
+        $this->withDemoPasswords('too-short', 'a-staff-testing-password', function (): void {
             try {
                 $this->seedProductionDemo();
-                $this->fail('The seeder accepted a shared production password.');
+                $this->fail('The seeder accepted a short production password.');
             } catch (RuntimeException $exception) {
                 $this->assertStringContainsString('DEMO_STAFF_PASSWORD', $exception->getMessage());
             }
@@ -52,20 +52,33 @@ class DemoSeederTest extends TestCase
         $this->assertDemoAccounts('a-student-testing-password', 'a-staff-testing-password');
     }
 
-    public function test_production_seed_generates_and_prints_passwords_for_new_demo_accounts(): void
+    public function test_production_seed_generates_a_shared_demo_password(): void
     {
         $this->app->instance('env', 'production');
 
         $this->withDemoPasswords(null, null, function (): void {
-            $exitCode = Artisan::call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
-            $this->assertSame(0, $exitCode);
-
-            $output = Artisan::output();
-            $this->assertSame(1, preg_match('/ogrenci@kampus\.test \/ ([A-Za-z0-9]{24})/', $output, $student));
-            $this->assertSame(1, preg_match('/gorevli@kampus\.test \/ ([A-Za-z0-9]{24})/', $output, $staff));
-            $this->assertNotSame($student[1], $staff[1]);
-            $this->assertDemoAccounts($student[1], $staff[1]);
+            $password = $this->generateSharedPassword();
+            $this->assertDemoAccounts($password, $password);
         });
+    }
+
+    public function test_password_rotation_updates_both_demo_accounts_and_preserves_reports(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $this->withDemoPasswords('a-student-testing-password', 'a-staff-testing-password', function (): void {
+            $this->seedProductionDemo();
+        });
+
+        $report = CampusReport::query()->firstOrFail();
+        $report->forceFill(['staff_note' => 'Korunacak not'])->save();
+
+        $this->withDemoPasswords(null, null, function (): void {
+            $password = $this->generateSharedPassword();
+            $this->assertDemoAccounts($password, $password);
+        }, rotate: true);
+
+        $this->assertSame('Korunacak not', $report->refresh()->staff_note);
     }
 
     public function test_production_seed_does_not_promote_a_preexisting_student_account(): void
@@ -80,7 +93,7 @@ class DemoSeederTest extends TestCase
             } catch (RuntimeException $exception) {
                 $this->assertStringContainsString('gorevli@kampus.test', $exception->getMessage());
             }
-        });
+        }, rotate: true);
 
         $this->assertFalse($existing->refresh()->isStaff());
         $this->assertDatabaseCount('users', 1);
@@ -96,15 +109,30 @@ class DemoSeederTest extends TestCase
         ])->assertSuccessful()->run();
     }
 
-    private function withDemoPasswords(?string $student, ?string $staff, callable $test): void
+    private function generateSharedPassword(): string
     {
-        $previous = [
-            'DEMO_STUDENT_PASSWORD' => getenv('DEMO_STUDENT_PASSWORD'),
-            'DEMO_STAFF_PASSWORD' => getenv('DEMO_STAFF_PASSWORD'),
-        ];
+        $exitCode = Artisan::call('db:seed', ['--class' => DemoSeeder::class, '--force' => true]);
+        $this->assertSame(0, $exitCode);
 
-        putenv($student === null ? 'DEMO_STUDENT_PASSWORD' : "DEMO_STUDENT_PASSWORD={$student}");
-        putenv($staff === null ? 'DEMO_STAFF_PASSWORD' : "DEMO_STAFF_PASSWORD={$staff}");
+        $output = Artisan::output();
+        $this->assertSame(1, preg_match('/ogrenci@kampus\.test \/ ([A-Za-z0-9]{24})/', $output, $student));
+        $this->assertSame(1, preg_match('/gorevli@kampus\.test \/ ([A-Za-z0-9]{24})/', $output, $staff));
+        $this->assertSame($student[1], $staff[1]);
+
+        return $student[1];
+    }
+
+    private function withDemoPasswords(?string $student, ?string $staff, callable $test, bool $rotate = false): void
+    {
+        $previous = [];
+        foreach ([
+            'DEMO_STUDENT_PASSWORD' => $student,
+            'DEMO_STAFF_PASSWORD' => $staff,
+            'DEMO_ROTATE_PASSWORD' => $rotate ? '1' : null,
+        ] as $name => $value) {
+            $previous[$name] = getenv($name);
+            putenv($value === null ? $name : "{$name}={$value}");
+        }
 
         try {
             $test();
