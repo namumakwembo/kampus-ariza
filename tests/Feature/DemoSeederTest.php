@@ -81,6 +81,31 @@ class DemoSeederTest extends TestCase
         $this->assertSame('Korunacak not', $report->refresh()->staff_note);
     }
 
+    public function test_explicit_local_password_option_restores_both_demo_logins_on_a_hosted_site(): void
+    {
+        $this->app->instance('env', 'production');
+
+        $this->withDemoPasswords('a-student-testing-password', 'a-staff-testing-password', function (): void {
+            $this->seedProductionDemo();
+        });
+
+        $this->withDemoPasswords(null, null, function (): void {
+            $this->seedProductionDemo();
+        }, useLocalPassword: true);
+
+        $this->assertDemoAccounts('KampusDemo24!', 'KampusDemo24!');
+        foreach (['ogrenci@kampus.test', 'gorevli@kampus.test'] as $email) {
+            $token = 'demo-login-test-token';
+            $this->withSession(['_token' => $token])->post(route('login.store'), [
+                '_token' => $token, 'email' => $email, 'password' => 'KampusDemo24!',
+            ])
+                ->assertRedirect(route('reports.index'));
+            $this->assertAuthenticatedAs(User::query()->where('email', $email)->sole());
+            $this->withSession(['_token' => $token])->post(route('logout'), ['_token' => $token])
+                ->assertRedirect(route('login'));
+        }
+    }
+
     public function test_production_seed_does_not_promote_a_preexisting_student_account(): void
     {
         $this->app->instance('env', 'production');
@@ -122,13 +147,19 @@ class DemoSeederTest extends TestCase
         return $student[1];
     }
 
-    private function withDemoPasswords(?string $student, ?string $staff, callable $test, bool $rotate = false): void
-    {
+    private function withDemoPasswords(
+        ?string $student,
+        ?string $staff,
+        callable $test,
+        bool $rotate = false,
+        bool $useLocalPassword = false,
+    ): void {
         $previous = [];
         foreach ([
             'DEMO_STUDENT_PASSWORD' => $student,
             'DEMO_STAFF_PASSWORD' => $staff,
             'DEMO_ROTATE_PASSWORD' => $rotate ? '1' : null,
+            'DEMO_USE_LOCAL_PASSWORD' => $useLocalPassword ? '1' : null,
         ] as $name => $value) {
             $previous[$name] = getenv($name);
             putenv($value === null ? $name : "{$name}={$value}");

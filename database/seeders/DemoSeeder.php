@@ -16,17 +16,18 @@ class DemoSeeder extends Seeder
     public function run(): void
     {
         $local = app()->environment('local', 'testing');
-        $studentPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STUDENT_PASSWORD');
-        $staffPassword = $local ? 'KampusDemo24!' : getenv('DEMO_STAFF_PASSWORD');
+        $useLocalPassword = getenv('DEMO_USE_LOCAL_PASSWORD') === '1';
+        $studentPassword = $local || $useLocalPassword ? 'KampusDemo24!' : getenv('DEMO_STUDENT_PASSWORD');
+        $staffPassword = $local || $useLocalPassword ? 'KampusDemo24!' : getenv('DEMO_STAFF_PASSWORD');
         $generatedPasswords = ! $local && $studentPassword === false && $staffPassword === false;
-        $rotatePassword = ! $local && getenv('DEMO_ROTATE_PASSWORD') === '1';
+        $rotatePassword = ! $local && ($useLocalPassword || getenv('DEMO_ROTATE_PASSWORD') === '1');
 
         if ($generatedPasswords) {
             $studentPassword = Str::random(24);
             $staffPassword = $studentPassword;
         }
 
-        if (! $local && (
+        if (! $local && ! $useLocalPassword && (
             strlen((string) $studentPassword) < 16 ||
             strlen((string) $staffPassword) < 16
         )) {
@@ -39,7 +40,7 @@ class DemoSeeder extends Seeder
             $this->seedReports($student);
         });
 
-        if ($generatedPasswords) {
+        if ($generatedPasswords || $useLocalPassword) {
             $this->command?->line("Öğrenci: ogrenci@kampus.test / {$studentPassword}");
             $this->command?->line("Görevli: gorevli@kampus.test / {$staffPassword}");
         }
